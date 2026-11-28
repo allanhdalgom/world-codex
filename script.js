@@ -51,12 +51,32 @@ const SECTION_META = {
     }
 };
 
+function isFreeUniverseActive() {
+    const u = (window.WORLD_CODEX_CONTEXT && window.WORLD_CODEX_CONTEXT.universe) ||
+              localStorage.getItem("worldCodex_active_universe") ||
+              "canon";
+    return u === "free";
+}
+
+function getStorageBucketKey() {
+    return isFreeUniverseActive() ? "worldCodexData_free" : "worldCodexData";
+}
+
+function buildPageUrl(basePage, paramsObj = {}) {
+    const search = new URLSearchParams(paramsObj);
+    if (isFreeUniverseActive()) {
+        search.set("universe", "free");
+    }
+    const qs = search.toString();
+    return qs ? `${basePage}?${qs}` : basePage;
+}
+
 function createNewEntryTemplate(name = "Nueva Entrada", type = "PERSONAJE", group = "General") {
     return {
         id: "entry_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
         type: type,
         group: group || "General",
-        canonStatus: "Canon Definitivo",
+        canonStatus: isFreeUniverseActive() ? "Borrador / Explorando" : "Canon Definitivo",
         name: name,
         epithet: "Epíteto o lema",
         status: "Activo",
@@ -64,7 +84,7 @@ function createNewEntryTemplate(name = "Nueva Entrada", type = "PERSONAJE", grou
         role: "Protagonista",
         faction: "Independiente",
         essence: "Ninguna",
-        eraCode: "IV Era",
+        eraCode: isFreeUniverseActive() ? "Libre" : "IV Era",
         portrait: "",
         emblem: "",
         summary: "",
@@ -84,7 +104,6 @@ function createNewEntryTemplate(name = "Nueva Entrada", type = "PERSONAJE", grou
 }
 
 function createDemoWorld() {
-    // 1. BRAN (Puente coherente entre Peñas Rojas y Bahía de Dún en La Ley)
     const bran = createNewEntryTemplate("Bran", "PERSONAJE", "Protagonistas");
     bran.canonStatus = "Canon Definitivo";
     bran.epithet = "Carpintero de mar y viajero de las tierras altas";
@@ -114,7 +133,6 @@ function createDemoWorld() {
         }
     ];
 
-    // 2. ILABID
     const ilabid = createNewEntryTemplate("Ilabid", "CIUDAD", "Centros de Poder");
     ilabid.canonStatus = "Canon Definitivo";
     ilabid.epithet = "La Ciudad bajo el Árbol Infinito";
@@ -128,7 +146,6 @@ function createDemoWorld() {
     ilabid.history = "Gobernada por unos pocos ancianos tocados por [[Albus’Dúlra]] que han vivido siglos. Se presentan ante el mundo como un faro de paz y aprendizaje al que acuden hijos de reyes y nobles, aunque en la práctica ejercen un control político y comercial absoluto.";
     ilabid.notes = "Aquí mantienen encerrados entre los más altos lujos —esclavizados de facto por sus dotes— a los tocados de [[Nime Fis]].";
 
-    // 3. BAHÍA DE DÚN
     const dun = createNewEntryTemplate("Bahía de Dún", "CIUDAD", "Reinos Costeros");
     dun.canonStatus = "Canon Definitivo";
     dun.epithet = "Puerto de la doble muralla y sede de la familia real";
@@ -141,7 +158,6 @@ function createDemoWorld() {
     dun.summary = "Urbe marítima protegida por una primera línea defensiva de tonos acres y una segunda muralla imponente que resguarda el castillo de Dún, hogar de la familia real.";
     dun.history = "Sus muelles reciben embarcaciones militares y mercantes como La Princesa del Amanecer. Sus marinos llevan un pañuelo verde pálido bajo la axila derecha. En sus calles empinadas se encuentra la posada de tres pisos La Balanza del Mártir.";
 
-    // 4. PEÑAS ROJAS
     const penasRojas = createNewEntryTemplate("Peñas Rojas", "CIUDAD", "Tierras Altas");
     penasRojas.canonStatus = "Borrador / Explorando";
     penasRojas.epithet = "Riscos carmesíes del interior";
@@ -152,7 +168,6 @@ function createDemoWorld() {
     penasRojas.essence = "Ninguna";
     penasRojas.summary = "Región escarpada de piedra rojiza de donde proviene [[Bran]] antes de hacerse a la mar.";
 
-    // 5. PRIMIGENIOS: ALBUS'DÚLRA, DÍLSEC'ACCOMOL, AISLING'S BAAIL, NIME FIS
     const albus = createNewEntryTemplate("Albus’Dúlra", "PRIMIGENIO", "Los Nueve del Sol Verde");
     albus.epithet = "Esencia de Naturaleza y Vida · El Carcelero del Sol Verde";
     albus.status = "Aprisionado en el Sol Verde";
@@ -196,7 +211,6 @@ function createDemoWorld() {
     nimeFis.essence = "Por detallar";
     nimeFis.summary = "Los Tocados por Nime Fis poseen dotes tan valiosas que los ancianos de [[Ilabid]] los mantienen encerrados en palacios de lujo, privados de libertad real.";
 
-    // 6. LORE: EL SOL VERDE
     const solVerde = createNewEntryTemplate("Sol Verde", "LORE", "Cosmología");
     solVerde.epithet = "El corazón gravitatorio y mágico del universo";
     solVerde.status = "Activo en el centro del cosmos";
@@ -208,7 +222,6 @@ function createDemoWorld() {
     solVerde.summary = "Astro colosal —más grande que galaxias— alrededor del cual orbitan miles de sistemas solares. De él irradia toda la magia del universo y su luz mantiene a raya la nada exterior.";
     solVerde.history = "Creado por [[Albus’Dúlra]] al encerrarse junto a sus hermanos. Cuanto más cerca está un planeta del Sol Verde, más violenta es la magia; a miles de millones de años luz se halla el sistema solar de cuatro planetas donde transcurre la historia.";
 
-    // 7. RELATO: LA LEY
     const relatoLaLey = createNewEntryTemplate("La Ley (Capítulo I)", "RELATO", "Arco de Dún");
     relatoLaLey.epithet = "Llegada de Bran a Bahía de Dún";
     relatoLaLey.status = "Borrador avanzado";
@@ -242,8 +255,9 @@ function normalizeEntries(entries) {
 }
 
 function loadAppState() {
+    const bucketKey = getStorageBucketKey();
     try {
-        const saved = localStorage.getItem("worldCodexData");
+        const saved = localStorage.getItem(bucketKey);
         if (saved) {
             const parsed = JSON.parse(saved);
             if (Array.isArray(parsed.entries)) {
@@ -279,7 +293,7 @@ function getActiveEntry() {
         const byParam = appState.entries.find(e => e.id === paramId);
         if (byParam) {
             appState.activeEntryId = byParam.id;
-            localStorage.setItem("worldCodexData", JSON.stringify(appState));
+            localStorage.setItem(getStorageBucketKey(), JSON.stringify(appState));
             return byParam;
         }
     }
@@ -306,6 +320,7 @@ function showMessage(message, isError = false) {
 }
 
 function getSyncEndpoint() {
+    if (isFreeUniverseActive()) return null; // Mantiene Drive exclusivo para el compendio del libro
     const url = (window.APPS_SCRIPT_SYNC_URL || "").trim();
     if (!url || url.includes("PEGA_AQUI")) return null;
     return url;
@@ -314,6 +329,11 @@ function getSyncEndpoint() {
 function updateCloudWidgetUI(state = "idle") {
     const widget = document.getElementById("cloud-sync-widget");
     if (!widget) return;
+
+    if (isFreeUniverseActive()) {
+        widget.innerHTML = `<span class="roster-group-tag" title="Espacio independiente guardado en este navegador">❖ Archivo local libre</span>`;
+        return;
+    }
 
     const endpoint = getSyncEndpoint();
     if (!endpoint) {
@@ -370,7 +390,7 @@ async function pushToDrive() {
             appState.entries = normalizeEntries(result.data.entries);
             appState.activeEntryId = result.data.activeEntryId || appState.entries[0]?.id || null;
             appState.updatedAt = Number(result.data.updatedAt || Date.now());
-            localStorage.setItem("worldCodexData", JSON.stringify(appState));
+            localStorage.setItem(getStorageBucketKey(), JSON.stringify(appState));
             refreshCurrentPageViews();
             isApplyingRemoteData = false;
         }
@@ -406,7 +426,7 @@ async function pullFromDrive(showToastIfSame = false) {
                 appState.entries = normalizeEntries(remoteData.entries);
                 appState.activeEntryId = remoteData.activeEntryId || appState.entries[0]?.id || null;
                 appState.updatedAt = remoteUpdated;
-                localStorage.setItem("worldCodexData", JSON.stringify(appState));
+                localStorage.setItem(getStorageBucketKey(), JSON.stringify(appState));
                 refreshCurrentPageViews();
                 isApplyingRemoteData = false;
                 showMessage("☁ Actualizado desde Google Drive");
@@ -426,7 +446,7 @@ async function pullFromDrive(showToastIfSame = false) {
 function saveData(customMessage = "¡Cambios guardados!") {
     appState.updatedAt = Date.now();
     try {
-        localStorage.setItem("worldCodexData", JSON.stringify(appState));
+        localStorage.setItem(getStorageBucketKey(), JSON.stringify(appState));
         if (customMessage) showMessage(customMessage);
     } catch (error) {
         showMessage("Memoria local llena: usa URLs para imágenes o exporta un respaldo .json.", true);
@@ -470,14 +490,14 @@ function navigateToWikiTarget(targetName) {
     if (existing) {
         appState.activeEntryId = existing.id;
         saveData(null);
-        window.location.href = `entry.html?id=${encodeURIComponent(existing.id)}`;
+        window.location.href = buildPageUrl("entry.html", { id: existing.id });
     } else {
         if (confirm(`La página "${targetName}" aún no existe en tu cuaderno.\n¿Quieres crearla ahora y abrirla?`)) {
             const newEntry = createNewEntryTemplate(targetName.trim(), "CIUDAD", "General");
             appState.entries.push(newEntry);
             appState.activeEntryId = newEntry.id;
             saveData(null);
-            window.location.href = `admin.html?id=${encodeURIComponent(newEntry.id)}`;
+            window.location.href = buildPageUrl("admin.html", { id: newEntry.id });
         }
     }
 }
@@ -522,10 +542,11 @@ function compressImageFile(file, maxWidth = 850, quality = 0.74) {
 }
 
 function getDefaultEmblem() {
+    const accent = isFreeUniverseActive() ? "#4f46e5" : "#c85a32";
     return "data:image/svg+xml;utf8," + encodeURIComponent(`
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-            <path d="M14 12H50V30C50 43 32 54 32 54C32 54 14 43 14 30V12Z" stroke="#c85a32" stroke-width="3.5" fill="rgba(200,90,50,0.12)"/>
-            <circle cx="32" cy="28" r="5" fill="#c85a32"/>
+            <path d="M14 12H50V30C50 43 32 54 32 54C32 54 14 43 14 30V12Z" stroke="${accent}" stroke-width="3.5" fill="rgba(79,70,229,0.12)"/>
+            <circle cx="32" cy="28" r="5" fill="${accent}"/>
         </svg>
     `);
 }
@@ -533,7 +554,7 @@ function getDefaultEmblem() {
 function getDefaultPortrait(type = "PERSONAJE") {
     const icons = {
         PERSONAJE: "✒️",
-        PRIMIGENIO: "☀️",
+        PRIMIGENIO: isFreeUniverseActive() ? "❖" : "☀️",
         MAPA: "🧭",
         CIUDAD: "🏛️",
         LORE: "📜",
@@ -542,19 +563,22 @@ function getDefaultPortrait(type = "PERSONAJE") {
         RELIQUIA: "🗝️"
     };
     const symbol = icons[type] || "✦";
+    const bg = isFreeUniverseActive() ? "#e2e8f0" : "#efe9dc";
+    const stroke = isFreeUniverseActive() ? "#4f46e5" : "#c85a32";
     return "data:image/svg+xml;utf8," + encodeURIComponent(`
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 360" fill="none">
-            <rect width="280" height="360" fill="#efe9dc"/>
-            <rect x="18" y="18" width="244" height="324" stroke="#c85a32" stroke-opacity="0.3" stroke-dasharray="6 6" stroke-width="1.5"/>
+            <rect width="280" height="360" fill="${bg}"/>
+            <rect x="18" y="18" width="244" height="324" stroke="${stroke}" stroke-opacity="0.35" stroke-dasharray="6 6" stroke-width="1.5"/>
             <text x="140" y="190" text-anchor="middle" font-size="52">${symbol}</text>
         </svg>
     `);
 }
 
 function getDefaultHonorIcon() {
+    const stroke = isFreeUniverseActive() ? "#4f46e5" : "#c85a32";
     return "data:image/svg+xml;utf8," + encodeURIComponent(`
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-            <polygon points="32,8 39,24 56,26 43,38 47,55 32,46 17,55 21,38 8,26 25,24" stroke="#c85a32" stroke-width="3" fill="rgba(217,155,38,0.2)"/>
+            <polygon points="32,8 39,24 56,26 43,38 47,55 32,46 17,55 21,38 8,26 25,24" stroke="${stroke}" stroke-width="3" fill="rgba(139,92,246,0.2)"/>
         </svg>
     `);
 }
@@ -580,7 +604,7 @@ function initPortalPage() {
         appState.entries.push(newEntry);
         appState.activeEntryId = newEntry.id;
         saveData(null);
-        window.location.href = `admin.html?id=${encodeURIComponent(newEntry.id)}`;
+        window.location.href = buildPageUrl("admin.html", { id: newEntry.id });
     });
 
     document.getElementById("portal-demo-btn")?.addEventListener("click", () => {
@@ -612,9 +636,11 @@ function initSectionPage() {
     const meta = SECTION_META[currentType] || SECTION_META.ALL;
 
     document.title = `${meta.title} | World Codex`;
-    document.getElementById("section-overline").textContent = meta.overline;
+    document.getElementById("section-overline").textContent = isFreeUniverseActive() ? "Espacio independiente" : meta.overline;
     document.getElementById("section-title").textContent = meta.title;
-    document.getElementById("section-subtitle").textContent = meta.subtitle;
+    document.getElementById("section-subtitle").textContent = isFreeUniverseActive()
+        ? "Historias, personajes o lugares fuera de tu libro, organizados por grupos."
+        : meta.subtitle;
 
     const createInSection = (presetGroup = "") => {
         const name = prompt(`Nombre del nuevo registro en ${meta.title}:`);
@@ -626,7 +652,7 @@ function initSectionPage() {
         appState.entries.push(newEntry);
         appState.activeEntryId = newEntry.id;
         saveData(null);
-        window.location.href = `admin.html?id=${encodeURIComponent(newEntry.id)}`;
+        window.location.href = buildPageUrl("admin.html", { id: newEntry.id });
     };
 
     document.getElementById("section-new-btn")?.addEventListener("click", () => createInSection());
@@ -647,7 +673,7 @@ function initSectionPage() {
         if (openId) {
             appState.activeEntryId = openId;
             saveData(null);
-            window.location.href = `entry.html?id=${encodeURIComponent(openId)}`;
+            window.location.href = buildPageUrl("entry.html", { id: openId });
         }
 
         const addInGroup = e.target.closest("[data-add-group]")?.dataset.addGroup;
@@ -798,7 +824,6 @@ function renderComparisonPanel(itemsPool, currentType) {
     const selectB = document.getElementById("compare-entry-b");
     if (!panel || !selectA || !selectB) return;
 
-    // Mostrar comparador solo en Personajes o Facciones con al menos 2 fichas
     const allowedComparison = currentType === "PERSONAJE" || currentType === "FACCION";
     if (!allowedComparison || itemsPool.length < 2) {
         panel.style.display = "none";
@@ -845,7 +870,7 @@ function initEntryPage() {
     if (!document.getElementById("entry-name")) return;
 
     if (appState.entries.length === 0) {
-        window.location.href = "index.html";
+        window.location.href = buildPageUrl("index.html");
         return;
     }
 
@@ -855,15 +880,15 @@ function initEntryPage() {
     const backLink = document.getElementById("back-to-section-link");
     const heroBackBtn = document.getElementById("hero-back-section-btn");
     if (backLink) {
-        backLink.href = `section.html?type=${currentEntry.type}`;
+        backLink.href = buildPageUrl("section.html", { type: currentEntry.type });
         backLink.textContent = `← ${secMeta.title}`;
     }
     if (heroBackBtn) {
-        heroBackBtn.href = `section.html?type=${currentEntry.type}`;
+        heroBackBtn.href = buildPageUrl("section.html", { type: currentEntry.type });
         heroBackBtn.textContent = `← Ver todos en ${secMeta.title}`;
     }
 
-    const editUrl = `admin.html?id=${encodeURIComponent(currentEntry.id)}`;
+    const editUrl = buildPageUrl("admin.html", { id: currentEntry.id });
     document.getElementById("nav-edit-this-link")?.setAttribute("href", editUrl);
     document.getElementById("hero-edit-btn")?.setAttribute("href", editUrl);
 
@@ -959,7 +984,6 @@ function initEntryPage() {
     document.getElementById("portrait-code-tag").textContent = currentEntry.eraCode || "✦";
     document.getElementById("hero-watermark").textContent = currentEntry.eraCode || "✦";
 
-    // Recorrido cronológico
     const journeyBar = document.getElementById("journey-bar");
     const journeyList = document.getElementById("journey-list");
     if (journeyBar && journeyList) {
@@ -988,7 +1012,6 @@ function initEntryPage() {
         ? formatWikiText(currentEntry.notes)
         : "Sin notas al margen todavía.";
 
-    // Atributos opcionales
     const attrSection = document.getElementById("attributes");
     if (attrSection) {
         attrSection.style.display = currentEntry.showAttributes ? "block" : "none";
@@ -1161,7 +1184,6 @@ function initAdminPage() {
         });
     });
 
-    // Constructor de fecha del mundo (20 meses, 2 ciclos de 9 días)
     document.getElementById("apply-world-date-btn")?.addEventListener("click", () => {
         const day = document.getElementById("cal-day").value;
         const cycle = document.getElementById("cal-cycle").value;
@@ -1205,7 +1227,7 @@ function initAdminPage() {
     document.getElementById("tab-load-demo-btn")?.addEventListener("click", loadBaseUniverse);
 
     document.getElementById("admin-delete-all-btn")?.addEventListener("click", () => {
-        if (confirm("¿Seguro que quieres BORRAR TODAS las hojas del cuaderno?")) {
+        if (confirm("¿Seguro que quieres BORRAR TODAS las hojas de este cuaderno?")) {
             appState.entries = [];
             appState.activeEntryId = null;
             currentEntry = getActiveEntry();
@@ -1349,15 +1371,21 @@ function initAdminPage() {
         }
     });
 
-    // Exportar / Importar
     document.getElementById("export-data-btn")?.addEventListener("click", () => {
         if (appState.entries.length === 0) return showMessage("No hay entradas para exportar.", true);
-        const payload = { appName: "World Codex", exportedAt: new Date().toISOString(), activeEntryId: appState.activeEntryId, entries: appState.entries };
+        const payload = {
+            appName: "World Codex",
+            universe: isFreeUniverseActive() ? "free" : "canon",
+            exportedAt: new Date().toISOString(),
+            activeEntryId: appState.activeEntryId,
+            entries: appState.entries
+        };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `world-codex-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        const suffix = isFreeUniverseActive() ? "-libre" : "-compendio";
+        a.download = `world-codex${suffix}-${new Date().toISOString().slice(0, 10)}.json`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -1415,7 +1443,7 @@ function fillAdminForms() {
     if (!hasEntries) return;
 
     const viewSheetLink = document.getElementById("admin-view-sheet-link");
-    if (viewSheetLink) viewSheetLink.href = `entry.html?id=${encodeURIComponent(currentEntry.id)}`;
+    if (viewSheetLink) viewSheetLink.href = buildPageUrl("entry.html", { id: currentEntry.id });
 
     const select = document.getElementById("admin-entry-select");
     select.innerHTML = appState.entries.map(e =>

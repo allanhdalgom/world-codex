@@ -5,19 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>World Codex | Cuaderno de Mundos e Historias</title>
     <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
 </head>
 <body>
 
     <div class="app-container">
 
         <header class="navbar">
-            <a href="index.html" class="brand">
+            <a href="index.html?switch=portal" class="brand">
                 <span class="brand-icon">✦</span>
                 <span>WORLD CODEX</span>
             </a>
 
             <nav class="nav-links">
                 <div id="cloud-sync-widget" class="cloud-sync-widget"></div>
+                <button type="button" id="switch-universe-nav-btn" class="nav-switch-btn" style="display: none;">⇄ Cambiar cuaderno</button>
                 <button type="button" id="global-new-entry-btn" class="nav-new-btn">+ Nueva entrada</button>
                 <a href="admin.html" class="nav-admin-link">Editor ↗</a>
             </nav>
@@ -29,11 +31,50 @@
         </header>
 
         <main>
-            <section class="portal-section portal-standalone">
+            <!-- MENÚ DE BIENVENIDA DUAL -->
+            <section id="welcome-gateway" class="gateway-section">
+                <div class="gateway-header">
+                    <span class="section-overline">Bienvenido a tu escritorio</span>
+                    <h1>Elige qué cuaderno deseas abrir hoy</h1>
+                    <p>Separa el compendio de tu libro de tus relatos sueltos, personajes independientes y notas libres.</p>
+                </div>
+
+                <div class="gateway-grid">
+                    <!-- OPCIÓN 1: COMPENDIO DEL LIBRO -->
+                    <div class="gateway-card gateway-card-canon" id="enter-canon-btn" role="button" tabindex="0">
+                        <div class="gateway-card-badge">COMPENDIO DEL LIBRO</div>
+                        <div class="gateway-card-icon">☀️</div>
+                        <h2>El Mundo del Sol Verde</h2>
+                        <p>Tu compendio existente con tus personajes, Primigenios, mapas, ciudades, lore, relatos y el calendario de 20 meses.</p>
+                        <div class="gateway-card-footer">
+                            <span class="gateway-meta" id="gateway-canon-count">Abrir compendio</span>
+                            <span class="gateway-arrow">Entrar →</span>
+                        </div>
+                    </div>
+
+                    <!-- OPCIÓN 2: HISTORIAS INDEPENDIENTES -->
+                    <div class="gateway-card gateway-card-free" id="enter-free-btn" role="button" tabindex="0">
+                        <div class="gateway-card-badge">ESPACIO INDEPENDIENTE</div>
+                        <div class="gateway-card-icon">❖</div>
+                        <h2>Historias y Ideas Libres</h2>
+                        <p>Agrega personajes, lugares, historias o cualquier cosa que no sea parte de tu libro, con un aspecto distinto.</p>
+                        <div class="gateway-card-footer">
+                            <span class="gateway-meta" id="gateway-free-count">Abrir espacio libre</span>
+                            <span class="gateway-arrow">Entrar →</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PORTAL DEL CUADERNO ELEGIDO -->
+            <section id="codex-dashboard" class="portal-section portal-standalone" style="display: none;">
                 <div class="portal-header">
-                    <span class="section-overline">Tu mesa de creación</span>
-                    <h1>¿Qué rincón de tu mundo vas a explorar hoy?</h1>
-                    <p>Selecciona un apartado para abrir su archivo, organizar tus fichas en grupos o redactar nuevas páginas conectadas.</p>
+                    <div class="portal-breadcrumb">
+                        <button type="button" id="back-to-gateway-btn" class="text-back-btn">← Volver al menú de dos opciones</button>
+                    </div>
+                    <span class="section-overline" id="dashboard-overline">Tu mesa de creación</span>
+                    <h1 id="dashboard-title">¿Qué rincón de tu mundo vas a explorar hoy?</h1>
+                    <p id="dashboard-subtitle">Selecciona un apartado para abrir su archivo, organizar tus fichas en grupos o redactar nuevas páginas conectadas.</p>
                 </div>
 
                 <div class="portal-grid">
@@ -139,5 +180,59 @@
 
     <script src="apps-script-config.js"></script>
     <script src="script.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const params = new URLSearchParams(window.location.search);
+            const gateway = document.getElementById("welcome-gateway");
+            const dashboard = document.getElementById("codex-dashboard");
+            const switchNavBtn = document.getElementById("switch-universe-nav-btn");
+
+            try {
+                const canonData = JSON.parse(localStorage.getItem("worldCodexData") || "{}");
+                const freeData = JSON.parse(localStorage.getItem("worldCodexData_free") || "{}");
+                const canonCount = Array.isArray(canonData.entries) ? canonData.entries.length : 0;
+                const freeCount = Array.isArray(freeData.entries) ? freeData.entries.length : 0;
+                document.getElementById("gateway-canon-count").textContent = `${canonCount} fichas en el compendio`;
+                document.getElementById("gateway-free-count").textContent = `${freeCount} fichas independientes`;
+            } catch (e) {}
+
+            function openDashboard(universe) {
+                localStorage.setItem("worldCodex_active_universe", universe);
+                document.documentElement.setAttribute("data-universe", universe);
+
+                if (universe === "free") {
+                    document.getElementById("dashboard-overline").textContent = "Espacio independiente · Fuera de tu libro";
+                    document.getElementById("dashboard-title").textContent = "Historias, personajes y lugares libres";
+                    document.getElementById("dashboard-subtitle").textContent = "Agrega lo que decidas explorar aparte de tu novela, con su propio estilo visual.";
+                }
+
+                gateway.style.display = "none";
+                dashboard.style.display = "block";
+                if (switchNavBtn) switchNavBtn.style.display = "inline-flex";
+            }
+
+            const directUniverse = params.get("universe");
+            if ((directUniverse === "canon" || directUniverse === "free") && params.get("switch") !== "portal") {
+                openDashboard(directUniverse);
+            } else {
+                gateway.style.display = "block";
+                dashboard.style.display = "none";
+            }
+
+            document.getElementById("enter-canon-btn").addEventListener("click", () => {
+                window.location.href = "index.html?universe=canon";
+            });
+
+            document.getElementById("enter-free-btn").addEventListener("click", () => {
+                window.location.href = "index.html?universe=free";
+            });
+
+            const backToGateway = () => {
+                window.location.href = "index.html?switch=portal";
+            };
+            document.getElementById("back-to-gateway-btn").addEventListener("click", backToGateway);
+            if (switchNavBtn) switchNavBtn.addEventListener("click", backToGateway);
+        });
+    </script>
 </body>
 </html>
